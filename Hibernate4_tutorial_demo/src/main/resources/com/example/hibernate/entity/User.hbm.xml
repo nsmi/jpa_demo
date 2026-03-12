@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC
+        "-//Hibernate/Hibernate Mapping DTD 3.0//EN"
+        "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
+
+<!--
+    ============================================================
+    User.hbm.xml - Hibernateマッピングファイル（XMLマッピング方式）
+    ============================================================
+    役割:
+      Javaクラス（エンティティ）とDBテーブルの対応関係を定義する。
+      アノテーション方式（@Entity/@Column）と比較して、
+      コードとDBの設定を完全に分離できる点が特徴。
+
+    Hibernate4の時代はこのXMLマッピングが主流だった。
+    現在はアノテーション方式が主流だが、
+    既存システムの保守などでよく見かける形式。
+    ============================================================
+-->
+<hibernate-mapping>
+
+    <!--
+        <class> タグ
+        ─────────────────────────────────────────────────────────
+        name  : マッピング対象のJavaクラスの完全修飾名
+        table : 対応するDBテーブル名
+        ─────────────────────────────────────────────────────────
+    -->
+    <class name="com.example.hibernate.entity.User" table="users">
+
+        <!--
+            <id> タグ - 主キーのマッピング
+            ─────────────────────────────────────────────────────
+            name   : Javaフィールド名
+            column : DBカラム名
+            type   : Javaの型（long, string, integer など）
+
+            <generator class="native"> の意味:
+              DBのネイティブ機能でID生成。
+              H2/MySQL の場合 → AUTO_INCREMENT
+              Oracle の場合   → SEQUENCE
+              を自動選択する（Dialectに依存）
+            ─────────────────────────────────────────────────────
+        -->
+        <id name="id" column="id" type="long">
+            <generator class="native"/>
+        </id>
+
+        <!--
+            <property> タグ - 通常カラムのマッピング
+            ─────────────────────────────────────────────────────
+            name      : Javaフィールド名
+            column    : DBカラム名（省略時はフィールド名と同名）
+            type      : Javaの型
+            not-null  : NOT NULL制約（DDL自動生成時に反映）
+            length    : VARCHAR の最大長（DDL自動生成時に反映）
+            ─────────────────────────────────────────────────────
+        -->
+        <property name="name"
+                  column="name"
+                  type="string"
+                  not-null="true"
+                  length="100"/>
+
+        <property name="email"
+                  column="email"
+                  type="string"
+                  not-null="false"
+                  length="200"/>
+
+        <property name="age"
+                  column="age"
+                  type="integer"
+                  not-null="false"/>
+
+        <property name="department"
+                  column="department"
+                  type="string"
+                  not-null="false"
+                  length="100"/>
+
+    </class>
+
+    <!--
+        ============================================================
+        Named Query（名前付きクエリ）定義
+        ============================================================
+        Named Query とは:
+          あらかじめ名前を付けて登録しておくHQL/SQLクエリ。
+          コード中に HQL文字列を直書きする代わりに
+          session.getNamedQuery("クエリ名") で呼び出せる。
+
+        メリット:
+          1. SQL/HQL をコードから分離してXMLに集約できる
+          2. SessionFactory起動時にクエリの構文チェックが行われる
+             → タイポを早期に検出できる
+          3. 同じクエリを複数箇所から使い回せる
+          4. Hibernateがクエリをキャッシュするためパフォーマンス向上
+
+        定義場所:
+          <class> タグの外、<hibernate-mapping> の直下に書く。
+          （<class> の中には書けない）
+
+        命名規則（慣例）:
+          "エンティティ名.メソッド名" の形式が一般的。
+          例: "User.findAllAsDto", "User.findByDepartmentAsDto"
+        ============================================================
+    -->
+
+    <!--
+        Named HQL Query ①: 全件をDTOで取得
+        ──────────────────────────────────────────────────────────
+        <query name="..."> タグ:
+          name属性 = session.getNamedQuery() で指定する名前
+          タグ内に HQL文字列を記述する。
+
+        <![CDATA[ ... ]]> ブロック:
+          XMLの特殊文字（< > & など）をエスケープせずに書ける。
+          HQLに < や > が含まれる場合（比較演算子など）に有効。
+          記述しなくても動くが、習慣として付けるのが望ましい。
+    -->
+    <query name="User.findAllAsDto">
+        <![CDATA[
+            SELECT
+                u.id         AS id,
+                u.name       AS name,
+                u.email      AS email,
+                u.age        AS age,
+                u.department AS department
+            FROM User u
+            ORDER BY u.id
+        ]]>
+    </query>
+
+    <!--
+        Named HQL Query ②: 部署でフィルタしてDTOで取得
+        ──────────────────────────────────────────────────────────
+        パラメータ（:department）も Named Query 内に書ける。
+        実行時に query.setParameter("department", value) でバインドする。
+    -->
+    <query name="User.findByDepartmentAsDto">
+        <![CDATA[
+            SELECT
+                u.id         AS id,
+                u.name       AS name,
+                u.email      AS email,
+                u.age        AS age,
+                u.department AS department
+            FROM User u
+            WHERE u.department = :department
+            ORDER BY u.name
+        ]]>
+    </query>
+
+</hibernate-mapping>

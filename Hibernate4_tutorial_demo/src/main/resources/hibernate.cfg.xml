@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-configuration PUBLIC
+        "-//Hibernate/Hibernate Configuration DTD 3.0//EN"
+        "http://www.hibernate.org/dtd/hibernate-configuration-3.0.dtd">
+
+<!--
+    ============================================================
+    hibernate.cfg.xml - Hibernateメイン設定ファイル
+    ============================================================
+    役割:
+      - データベース接続情報（JDBC URL, ドライバ, ユーザー名/パスワード）
+      - HibernateのSQL方言（Dialect）指定
+      - DDL自動生成設定（hbm2ddl）
+      - マッピングファイル（.hbm.xml）の登録
+      - ログ出力設定
+
+    ※ Spring管理下では hibernate.cfg.xml の代わりに
+       applicationContext.xml の LocalSessionFactoryBean で
+       同等の設定を行うことも多い。
+       このチュートリアルでは両方の設定ファイルを用意し、
+       Spring経由でSessionFactoryを取得する方式を使用する。
+    ============================================================
+-->
+<hibernate-configuration>
+    <session-factory>
+
+        <!-- ============================================================
+             JDBC接続設定
+             ============================================================ -->
+
+        <!-- JDBCドライバクラス名
+             H2のインメモリDB用ドライバ。
+             実運用では com.mysql.jdbc.Driver などに変更する。 -->
+        <property name="hibernate.connection.driver_class">org.h2.Driver</property>
+
+        <!-- JDBC接続URL
+             jdbc:h2:mem:testdb  → "testdb"という名前のインメモリDB
+             DB_CLOSE_DELAY=-1   → アプリが動いている間DBを保持（デフォルトは接続が切れると消える）
+             MODE=MySQL          → MySQLの構文もある程度解釈する互換モード -->
+        <property name="hibernate.connection.url">jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1</property>
+
+        <!-- DBユーザー名 -->
+        <property name="hibernate.connection.username">sa</property>
+
+        <!-- DBパスワード（H2デフォルトは空） -->
+        <property name="hibernate.connection.password"></property>
+
+        <!-- ============================================================
+             Hibernate方言（Dialect）設定
+             ============================================================
+             DialectはDB固有のSQL構文差異を吸収するクラス。
+             HibernateがSQLを生成する際にこのDialectを参照して
+             対象DBに合ったSQL文を組み立てる。
+             例: LIMITの書き方, シーケンス/AUTO_INCREMENTの扱い など
+             -->
+        <property name="hibernate.dialect">org.hibernate.dialect.H2Dialect</property>
+
+        <!-- ============================================================
+             DDL自動生成（hbm2ddl.auto）
+             ============================================================
+             create        → 起動時にテーブルを毎回DROP→CREATE（開発時）
+             create-drop   → 起動時にCREATE、終了時にDROP（テスト時）
+             update        → エンティティの変更に合わせてALTER（開発時）
+             validate      → マッピングとDB構造の整合性確認のみ（本番時）
+             none（省略）  → 何もしない（本番時）
+             -->
+        <property name="hibernate.hbm2ddl.auto">create-drop</property>
+
+        <!-- ============================================================
+             ログ設定
+             ============================================================ -->
+
+        <!-- 実行されたSQLをコンソールに出力（trueにすると学習に役立つ） -->
+        <property name="hibernate.show_sql">true</property>
+
+        <!-- 出力するSQLを整形して見やすく表示 -->
+        <property name="hibernate.format_sql">true</property>
+
+        <!-- SQL実行時の統計情報（実行時間など）を出力 -->
+        <property name="hibernate.generate_statistics">false</property>
+
+        <!-- ============================================================
+             マッピングファイル登録
+             ============================================================
+             .hbm.xml はエンティティクラスとDBテーブルのマッピング定義。
+             クラスパス上のパスで指定する。
+             -->
+        <mapping resource="com/example/hibernate/entity/User.hbm.xml"/>
+
+    </session-factory>
+</hibernate-configuration>

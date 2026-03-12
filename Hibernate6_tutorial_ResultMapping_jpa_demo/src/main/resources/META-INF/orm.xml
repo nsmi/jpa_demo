@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings
+        xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm
+                            https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
+        version="3.1">
+
+    <!--
+        ============================================================
+        orm.xml - JPA 標準 API チュートリアル用マッピング定義
+        ============================================================
+        前プロジェクト（ResultMapping_demo）との違い:
+          Java コード側が純粋な JPA 標準 API のみを使うため
+          orm.xml の定義内容は同じだが、
+          活用される Named Query / ResultSetMapping の使われ方が変わる。
+
+          Hibernate 拡張 API（unwrap / setTupleTransformer / addScalar）
+          を一切使わないため、他の JPA 実装（EclipseLink 等）にも移植可能。
+        ============================================================
+    -->
+
+    <!-- エンティティマッピング -->
+    <entity class="com.example.jpademo.entity.User" access="FIELD">
+        <table name="users"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="name">
+                <column name="name" nullable="false" length="100"/>
+            </basic>
+            <basic name="email">
+                <column name="email" nullable="true" length="200"/>
+            </basic>
+            <basic name="age">
+                <column name="age" nullable="true"/>
+            </basic>
+            <basic name="department">
+                <column name="department" nullable="true" length="100"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <!--
+        ============================================================
+        <sql-result-set-mapping> 定義
+        ============================================================
+        JPA 標準 API では createNativeQuery(sql, "マッピング名") の
+        第2引数にこの name を渡す。
+        Hibernate 固有の addScalar() / setTupleTransformer() は不要。
+        ============================================================
+    -->
+
+    <!-- ① 全カラム → UserDto（5引数コンストラクタ） -->
+    <sql-result-set-mapping name="UserDtoMapping">
+        <constructor-result target-class="com.example.jpademo.dto.UserDto">
+            <column name="id"         class="java.lang.Long"/>
+            <column name="name"       class="java.lang.String"/>
+            <column name="email"      class="java.lang.String"/>
+            <column name="age"        class="java.lang.Integer"/>
+            <column name="department" class="java.lang.String"/>
+        </constructor-result>
+    </sql-result-set-mapping>
+
+    <!-- ② 部分カラム → UserDto（3引数コンストラクタ: id, name, department） -->
+    <sql-result-set-mapping name="UserSummaryDtoMapping">
+        <constructor-result target-class="com.example.jpademo.dto.UserDto">
+            <column name="id"         class="java.lang.Long"/>
+            <column name="name"       class="java.lang.String"/>
+            <column name="department" class="java.lang.String"/>
+        </constructor-result>
+    </sql-result-set-mapping>
+
+    <!-- ③ エンティティマッピング -->
+    <sql-result-set-mapping name="UserEntityMapping">
+        <entity-result entity-class="com.example.jpademo.entity.User">
+            <field-result name="id"         column="id"/>
+            <field-result name="name"       column="name"/>
+            <field-result name="email"      column="email"/>
+            <field-result name="age"        column="age"/>
+            <field-result name="department" column="department"/>
+        </entity-result>
+    </sql-result-set-mapping>
+
+    <!--
+        ============================================================
+        Named Native Query 定義（result-set-mapping 紐付き）
+        ============================================================
+        JPA 標準 API: em.createNamedQuery("名前") で実行する。
+        ============================================================
+    -->
+
+    <named-native-query name="UserDao.findAllNative"
+                        result-set-mapping="UserDtoMapping">
+        <query>SELECT id, name, email, age, department FROM users ORDER BY id</query>
+    </named-native-query>
+
+    <named-native-query name="UserDao.findByDepartmentNative"
+                        result-set-mapping="UserDtoMapping">
+        <query>SELECT id, name, email, age, department FROM users WHERE department = :department ORDER BY name</query>
+    </named-native-query>
+
+    <named-native-query name="UserDao.findSummaryNative"
+                        result-set-mapping="UserSummaryDtoMapping">
+        <query>SELECT id, name, department FROM users ORDER BY department, name</query>
+    </named-native-query>
+
+    <named-native-query name="UserDao.findAllEntityNative"
+                        result-set-mapping="UserEntityMapping">
+        <query>SELECT id, name, email, age, department FROM users ORDER BY id</query>
+    </named-native-query>
+
+    <!--
+        ============================================================
+        Named JPQL Query 定義（コンストラクタ式）
+        ============================================================
+        JPA 標準 API: em.createNamedQuery("名前", UserDto.class) で実行する。
+        TypedQuery<UserDto> が返るためキャスト不要。
+        ============================================================
+    -->
+
+    <named-query name="UserDao.findAll">
+        <query>SELECT NEW com.example.jpademo.dto.UserDto(u.id, u.name, u.email, u.age, u.department) FROM User u ORDER BY u.id</query>
+    </named-query>
+
+    <named-query name="UserDao.findByDepartment">
+        <query>SELECT NEW com.example.jpademo.dto.UserDto(u.id, u.name, u.email, u.age, u.department) FROM User u WHERE u.department = :department ORDER BY u.name</query>
+    </named-query>
+
+</entity-mappings>

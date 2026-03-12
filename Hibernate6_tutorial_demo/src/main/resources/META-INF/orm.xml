@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings
+        xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm
+                            https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
+        version="3.1">
+
+    <!--
+        ============================================================
+        orm.xml - JPA標準マッピングファイル（Hibernate 4の hbm.xml に相当）
+        ============================================================
+        役割:
+          エンティティクラスとDBテーブルのマッピング定義、
+          および Named Query の定義を行う。
+          JPA の標準仕様なので Hibernate 以外の JPA 実装でも使える。
+
+        Hibernate 4 の hbm.xml との比較:
+          hbm.xml  → Hibernate 独自フォーマット、<hibernate-mapping> ルート
+          orm.xml  → JPA 標準フォーマット、<entity-mappings> ルート
+                     Jakarta EE 10 からは "https://jakarta.ee/..." の名前空間
+
+        配置場所:
+          src/main/resources/META-INF/orm.xml
+          JPA がこのパスを自動検出するため特別な設定は不要。
+
+        access="FIELD":
+          JPA がフィールドに直接アクセスする方式。
+          "PROPERTY" にするとゲッター経由でアクセスする。
+        ============================================================
+    -->
+
+    <!-- ============================================================
+         エンティティマッピング定義
+         ============================================================
+         hbm.xml の <class> タグに相当。
+         class属性にフルクラス名を指定し、
+         <table> で対応DBテーブルを定義する。
+         ============================================================ -->
+    <entity class="com.example.hibernate6.entity.User" access="FIELD">
+
+        <!-- テーブル名を "users" に指定（hbm.xml の table属性に相当） -->
+        <table name="users"/>
+
+        <attributes>
+
+            <!--
+                主キーの定義（hbm.xml の <id> タグに相当）
+                ─────────────────────────────────────────────────────
+                <id name="フィールド名">
+                <column name="DBカラム名"/>
+                <generated-value strategy="IDENTITY">
+                  IDENTITY  → AUTO_INCREMENT（H2/MySQL等）
+                  SEQUENCE  → シーケンス（Oracle等）
+                  AUTO      → Dialect に応じて自動選択
+                ─────────────────────────────────────────────────────
+            -->
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+
+            <!--
+                通常カラムの定義（hbm.xml の <property> タグに相当）
+                ─────────────────────────────────────────────────────
+                <basic name="フィールド名">
+                  name     : Javaフィールド名
+                <column
+                  name     : DBカラム名
+                  nullable : NOT NULL制約（DDL生成時に反映）
+                  length   : VARCHAR の最大長
+                ─────────────────────────────────────────────────────
+            -->
+            <basic name="name">
+                <column name="name" nullable="false" length="100"/>
+            </basic>
+
+            <basic name="email">
+                <column name="email" nullable="true" length="200"/>
+            </basic>
+
+            <basic name="age">
+                <column name="age" nullable="true"/>
+            </basic>
+
+            <basic name="department">
+                <column name="department" nullable="true" length="100"/>
+            </basic>
+
+        </attributes>
+    </entity>
+
+    <!-- ============================================================
+         Named Query 定義
+         ============================================================
+         hbm.xml の <query> タグに相当する JPA 標準の Named Query。
+
+         Hibernate 4 との違い:
+           hbm.xml  → <query name="..."> タグを <class> 外に定義
+           orm.xml  → <named-query> タグを <entity-mappings> 直下に定義
+
+         <named-query>   → JPQL/HQL を使う Named Query
+         <named-native-query> → ネイティブ SQL を使う Named Query
+
+         JPA における Named Query のメリット（Hibernate 4 と同様）:
+           1. JPQL/SQL を Java コードから分離して XML に集約
+           2. EntityManagerFactory 起動時に構文チェック済み
+           3. クエリのキャッシュによるパフォーマンス向上
+           4. 呼び出し元は名前だけで参照可能
+         ============================================================ -->
+
+    <!--
+        Named JPQL Query ①: 全件を DTO マッピング用エイリアス付きで取得
+        ──────────────────────────────────────────────────────────
+        hbm.xml の <query name="User.findAllAsDto"> に相当。
+        エイリアス（AS id, AS name...）は setTupleTransformer で
+        UserDto のセッターと対応付けるために必要。
+    -->
+    <named-query name="User.findAllAsDto">
+        <query>
+            SELECT
+                u.id         AS id,
+                u.name       AS name,
+                u.email      AS email,
+                u.age        AS age,
+                u.department AS department
+            FROM User u
+            ORDER BY u.id
+        </query>
+    </named-query>
+
+    <!--
+        Named JPQL Query ②: 部署フィルタ付き
+        ──────────────────────────────────────────────────────────
+        :department パラメータを含む Named Query。
+        呼び出し時に setParameter("department", value) でバインドする。
+    -->
+    <named-query name="User.findByDepartmentAsDto">
+        <query>
+            SELECT
+                u.id         AS id,
+                u.name       AS name,
+                u.email      AS email,
+                u.age        AS age,
+                u.department AS department
+            FROM User u
+            WHERE u.department = :department
+            ORDER BY u.name
+        </query>
+    </named-query>
+
+    <!--
+        Named Native SQL Query: ネイティブSQLの Named Query
+        ──────────────────────────────────────────────────────────
+        hbm.xml にはなかった JPA の機能。
+        <named-native-query> でネイティブSQLも Named Query として定義できる。
+
+        注意: ネイティブSQLではH2がカラム名を大文字に変換するため
+              addScalar() 相当の処理が別途必要（UserDaoImpl参照）。
+    -->
+    <named-native-query name="User.findAllNative">
+        <query>
+            SELECT id, name, email, age, department
+            FROM users
+            ORDER BY id
+        </query>
+    </named-native-query>
+
+</entity-mappings>

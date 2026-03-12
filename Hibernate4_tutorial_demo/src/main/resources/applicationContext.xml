@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans-4.3.xsd
+           http://www.springframework.org/schema/tx
+           http://www.springframework.org/schema/tx/spring-tx-4.3.xsd
+           http://www.springframework.org/schema/context
+           http://www.springframework.org/schema/context/spring-context-4.3.xsd">
+
+    <!--
+        ============================================================
+        applicationContext.xml - Spring DIコンテナ設定ファイル
+        ============================================================
+        役割:
+          - データソース（DataSource）の定義
+          - HibernateのSessionFactory をSpring Beanとして定義
+          - トランザクションマネージャーの設定
+          - コンポーネントスキャン（@Service, @Repository の検出）
+
+        Spring + Hibernate 統合の核心部分。
+        ここで定義したBeanはDIコンテナに登録され、
+        @Autowired で自動注入される。
+        ============================================================
+    -->
+
+    <!-- ============================================================
+         コンポーネントスキャン設定
+         ============================================================
+         指定パッケージ配下の @Component, @Service, @Repository,
+         @Controller アノテーションが付いたクラスを自動検出し
+         Beanとして登録する。
+         これにより XML に個別のBeanを書かずに済む。
+         -->
+    <context:component-scan base-package="com.example.hibernate"/>
+
+    <!-- ============================================================
+         @Transactional アノテーション有効化
+         ============================================================
+         <tx:annotation-driven> を書くことで
+         @Transactional アノテーションがAOPで処理される。
+         transaction-manager属性で使用するTxManagerBeanを指定。
+         -->
+    <tx:annotation-driven transaction-manager="transactionManager"/>
+
+    <!-- ============================================================
+         DataSource定義
+         ============================================================
+         DataSourceはDBへのコネクションを提供するファクトリ。
+         DriverManagerDataSource は接続プールなしの簡易実装。
+         本番環境では HikariCP や Apache DBCP2 を使用する。
+
+         ここで定義した dataSource Bean を
+         SessionFactory と TransactionManager が共有する。
+         -->
+    <bean id="dataSource"
+          class="org.springframework.jdbc.datasource.DriverManagerDataSource">
+        <!-- JDBCドライバクラス -->
+        <property name="driverClassName" value="org.h2.Driver"/>
+        <!-- 接続URL -->
+        <property name="url" value="jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1"/>
+        <!-- ユーザー名 -->
+        <property name="username" value="sa"/>
+        <!-- パスワード -->
+        <property name="password" value=""/>
+    </bean>
+
+    <!-- ============================================================
+         LocalSessionFactoryBean - HibernateのSessionFactory定義
+         ============================================================
+         LocalSessionFactoryBean はSpring提供のファクトリBean。
+         ApplicationContext起動時に SessionFactory を生成し、
+         DIコンテナに "sessionFactory" として登録する。
+
+         主要プロパティ:
+           dataSource         → 上で定義したDataSource
+           configLocation     → hibernate.cfg.xmlのパス
+                                (設定をhibernate.cfg.xmlに集約する場合)
+           hibernateProperties→ hibernate.cfg.xmlの代わりにプロパティを直書き
+           mappingResources   → .hbm.xmlファイルのリスト
+
+         このチュートリアルでは hibernate.cfg.xml を使う方法を採用。
+         -->
+    <bean id="sessionFactory"
+          class="org.springframework.orm.hibernate4.LocalSessionFactoryBean">
+        <!-- DataSourceをセット -->
+        <property name="dataSource" ref="dataSource"/>
+        <!-- hibernate.cfg.xml の場所（classpath: プレフィックスはクラスパス相対） -->
+        <property name="configLocation" value="classpath:hibernate.cfg.xml"/>
+    </bean>
+
+    <!-- ============================================================
+         HibernateTransactionManager - トランザクション管理
+         ============================================================
+         Hibernateのセッションライフサイクルと
+         SpringのトランザクションAPIを橋渡しするクラス。
+
+         @Transactional が付いたメソッドが呼ばれると:
+           1. このTxManagerがSessionをopenTransaction()
+           2. メソッド正常終了 → commit()
+           3. 例外発生        → rollback()
+           4. Sessionをclose()
+
+         sessionFactory は上で定義したBeanを参照。
+         -->
+    <bean id="transactionManager"
+          class="org.springframework.orm.hibernate4.HibernateTransactionManager">
+        <property name="sessionFactory" ref="sessionFactory"/>
+    </bean>
+
+</beans>

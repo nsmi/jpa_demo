@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- ============================================================
+         プロジェクト基本情報
+         ============================================================ -->
+    <groupId>com.example</groupId>
+    <artifactId>hibernate4-tutorial-demo</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+    <name>Hibernate4 AliasToBeanResultTransformer Tutorial</name>
+
+    <properties>
+        <!-- Java バージョン設定 -->
+        <java.version>1.8</java.version>
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- ライブラリバージョン管理（一元管理でバージョン変更を容易にする） -->
+        <hibernate.version>4.3.11.Final</hibernate.version>
+        <spring.version>4.3.30.RELEASE</spring.version>
+        <h2.version>1.4.200</h2.version>
+        <slf4j.version>1.7.36</slf4j.version>
+    </properties>
+
+    <dependencies>
+
+        <!-- ============================================================
+             Hibernate Core
+             - ORM（オブジェクト関係マッピング）の中核ライブラリ
+             - Session, Query, Criteria などの主要APIを提供
+             - AliasToBeanResultTransformer もここに含まれる
+             ============================================================ -->
+        <dependency>
+            <groupId>org.hibernate</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>${hibernate.version}</version>
+        </dependency>
+
+        <!-- ============================================================
+             Spring ORM
+             - SpringとHibernateを統合するブリッジライブラリ
+             - HibernateTransactionManager: Springトランザクション管理
+             - LocalSessionFactoryBean: SessionFactoryをSpring管理Beanとして定義
+             ============================================================ -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-orm</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ============================================================
+             Spring Context
+             - Spring DIコンテナ（ApplicationContext）の本体
+             - @Autowired, @Service, @Repository などのアノテーション処理
+             - applicationContext.xml の読み込み
+             ============================================================ -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ============================================================
+             Spring TX (Transaction)
+             - @Transactional アノテーションのAOP処理
+             - PlatformTransactionManager インターフェースの実装サポート
+             ============================================================ -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ============================================================
+             H2 Database (インメモリDB)
+             - 設定不要で使えるJava製のインメモリリレーショナルDB
+             - チュートリアル用途に最適（実際のDBサーバー不要）
+             - アプリ終了と同時にデータも消える
+             ============================================================ -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
+        </dependency>
+
+        <!-- ============================================================
+             SLF4J + Log4j
+             - Hibernateのログ出力に必要
+             - SLF4J: ログファサード（各ログライブラリへの統一API）
+             ============================================================ -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-log4j12</artifactId>
+            <version>${slf4j.version}</version>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- 実行可能JARを作成するプラグイン -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.2.0</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>com.example.hibernate.main.Main</mainClass>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

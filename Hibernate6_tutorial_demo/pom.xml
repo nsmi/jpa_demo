@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- ============================================================
+         Spring Boot 親POM
+         ============================================================
+         spring-boot-starter-parent を親に設定することで:
+           - 依存ライブラリのバージョン管理を Spring Boot に委譲
+           - Maven プラグインのデフォルト設定が適用される
+           - spring-boot-starter-* の依存関係が簡潔に書ける
+         3.4.x → 内包する Hibernate のバージョンは 6.6.x
+         ============================================================ -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.4.3</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>hibernate6-tutorial-demo</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+    <name>Hibernate6 + SpringBoot3 Tutorial</name>
+
+    <properties>
+        <java.version>17</java.version>
+        <!-- Java 17 は Spring Boot 3 の最低要件 -->
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+
+        <!-- ============================================================
+             Spring Boot Starter Data JPA
+             ============================================================
+             これ1つで以下がすべて含まれる:
+               - Hibernate 6.6（JPA プロバイダ）
+               - Spring Data JPA（リポジトリ抽象化）
+               - Spring ORM（HibernateTransactionManager など）
+               - spring-boot-starter（DI, AutoConfiguration 等）
+             Hibernate 4 版では個別に指定が必要だったものが
+             Spring Boot の Auto-configuration で自動セットアップされる。
+             ============================================================ -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- ============================================================
+             H2 Database（インメモリDB）
+             ============================================================
+             Hibernate 4 版と同様、サーバー不要のインメモリDB。
+             scope を runtime にすることで、コンパイル時の依存は不要。
+             ============================================================ -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Spring Boot の実行可能 JAR を生成するプラグイン -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

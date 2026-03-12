@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings
+        xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm
+                            https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
+        version="3.1">
+
+    <!--
+        ============================================================
+        orm.xml - このチュートリアルのメイン設定ファイル
+        ============================================================
+        このチュートリアルで扱う内容:
+
+        ① <sql-result-set-mapping>
+             ネイティブSQL の結果を DTO / Entity にマッピングする定義。
+             Hibernate 4 の AliasToBeanResultTransformer を
+             「設定外出し」で実現する JPA 標準の仕組み。
+
+        ② <named-native-query result-set-mapping="...">
+             ネイティブSQL の Named Query に
+             <sql-result-set-mapping> を紐付ける。
+
+        ③ <named-query>（JPQL コンストラクタ式）
+             JPQL の SELECT NEW 構文を Named Query として定義。
+             ネイティブSQL不要で DTO マッピングができる最もシンプルな方法。
+        ============================================================
+    -->
+
+    <!-- ============================================================
+         エンティティマッピング定義
+         ============================================================ -->
+    <entity class="com.example.resultmapping.entity.User" access="FIELD">
+        <table name="users"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="name">
+                <column name="name" nullable="false" length="100"/>
+            </basic>
+            <basic name="email">
+                <column name="email" nullable="true" length="200"/>
+            </basic>
+            <basic name="age">
+                <column name="age" nullable="true"/>
+            </basic>
+            <basic name="department">
+                <column name="department" nullable="true" length="100"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <!-- ============================================================
+         ① <sql-result-set-mapping> - 結果セットマッピング定義
+         ============================================================
+         役割:
+           ネイティブSQL（SELECT文）の実行結果を
+           Java オブジェクトにマッピングするルールを定義する。
+           アノテーションで書く場合は @SqlResultSetMapping に相当。
+
+         Hibernate 4 との対応:
+           4: AliasToBeanResultTransformer → コードに直書き、実行時に動的マッピング
+           6: <sql-result-set-mapping>     → orm.xml に外出し、起動時に解析済み
+
+         マッピング種別（子要素）:
+           <constructor-result> → DTO のコンストラクタを呼んで生成（★今回のメイン）
+           <entity-result>      → エンティティクラスにマッピング
+           <column-result>      → Object[] の各要素として取得（低レベル）
+         ============================================================ -->
+
+    <!--
+        マッピング定義 ①: DTO コンストラクタマッピング（全カラム）
+        ──────────────────────────────────────────────────────────
+        <constructor-result target-class="...">
+          target-class: インスタンス生成に使うクラスの完全修飾名
+                        このクラスのコンストラクタが呼ばれる
+
+        <column name="..." class="...">
+          name  : SELECT 結果のカラム名（DBが返すもの、大文字小文字に注意）
+          class : そのカラムを渡す Java 型
+
+        動作:
+          カラムの順番に対応するコンストラクタ引数の型が
+          target-class のコンストラクタと一致している必要がある。
+          つまり UserDto(Long, String, String, Integer, String) の
+          コンストラクタが必要。
+    -->
+    <sql-result-set-mapping name="UserDtoMapping">
+        <constructor-result target-class="com.example.resultmapping.dto.UserDto">
+            <column name="id"         class="java.lang.Long"/>
+            <column name="name"       class="java.lang.String"/>
+            <column name="email"      class="java.lang.String"/>
+            <column name="age"        class="java.lang.Integer"/>
+            <column name="department" class="java.lang.String"/>
+        </constructor-result>
+    </sql-result-set-mapping>
+
+    <!--
+        マッピング定義 ②: 部分カラムのみの DTO マッピング
+        ──────────────────────────────────────────────────────────
+        全カラムを取得せず、必要なカラムだけを DTO にマッピングする例。
+        SELECT するカラムを絞ることでパフォーマンス改善が期待できる。
+        対応するコンストラクタ UserDto(Long, String, String) が必要。
+    -->
+    <sql-result-set-mapping name="UserSummaryDtoMapping">
+        <constructor-result target-class="com.example.resultmapping.dto.UserDto">
+            <column name="id"   class="java.lang.Long"/>
+            <column name="name" class="java.lang.String"/>
+            <column name="department" class="java.lang.String"/>
+        </constructor-result>
+    </sql-result-set-mapping>
+
+    <!--
+        マッピング定義 ③: エンティティマッピング（参考）
+        ──────────────────────────────────────────────────────────
+        <entity-result> を使うとネイティブSQL の結果を
+        エンティティ（Hibernate 管理オブジェクト）として受け取れる。
+        SELECT の各カラムとエンティティフィールドを <field-result> で紐付ける。
+    -->
+    <sql-result-set-mapping name="UserEntityMapping">
+        <entity-result entity-class="com.example.resultmapping.entity.User">
+            <field-result name="id"         column="id"/>
+            <field-result name="name"       column="name"/>
+            <field-result name="email"      column="email"/>
+            <field-result name="age"        column="age"/>
+            <field-result name="department" column="department"/>
+        </entity-result>
+    </sql-result-set-mapping>
+
+    <!-- ============================================================
+         ② Named Native Query + <sql-result-set-mapping> の紐付け
+         ============================================================
+         <named-native-query result-set-mapping="マッピング名">
+           result-set-mapping 属性に上で定義した
+           <sql-result-set-mapping> の name を指定する。
+           これにより createNamedQuery() を呼ぶだけで
+           自動的に DTO / Entity にマッピングされた結果が返る。
+
+         Hibernate 4 との対応:
+           4: <sql-query name="..."> in hbm.xml（Hibernate独自）
+           6: <named-native-query result-set-mapping="..."> in orm.xml（JPA標準）
+         ============================================================ -->
+
+    <!-- Named Native Query ①: 全件を UserDtoMapping でマッピング -->
+    <named-native-query name="User.findAllNative"
+                        result-set-mapping="UserDtoMapping">
+        <query>
+            SELECT id, name, email, age, department
+            FROM users
+            ORDER BY id
+        </query>
+    </named-native-query>
+
+    <!-- Named Native Query ②: 部署フィルタ + UserDtoMapping -->
+    <named-native-query name="User.findByDepartmentNative"
+                        result-set-mapping="UserDtoMapping">
+        <query>
+            SELECT id, name, email, age, department
+            FROM users
+            WHERE department = :department
+            ORDER BY name
+        </query>
+    </named-native-query>
+
+    <!-- Named Native Query ③: 部分カラム + UserSummaryDtoMapping -->
+    <named-native-query name="User.findSummaryNative"
+                        result-set-mapping="UserSummaryDtoMapping">
+        <query>
+            SELECT id, name, department
+            FROM users
+            ORDER BY department, name
+        </query>
+    </named-native-query>
+
+    <!-- Named Native Query ④: エンティティマッピング -->
+    <named-native-query name="User.findAllEntityNative"
+                        result-set-mapping="UserEntityMapping">
+        <query>
+            SELECT id, name, email, age, department
+            FROM users
+            ORDER BY id
+        </query>
+    </named-native-query>
+
+    <!-- ============================================================
+         ③ Named JPQL Query（コンストラクタ式）
+         ============================================================
+         JPQL の SELECT NEW 構文を Named Query として定義する。
+         ネイティブSQL や <sql-result-set-mapping> を使わずに
+         JPQL だけで DTO にマッピングできる最もシンプルな方法。
+
+         SELECT NEW クラス名(引数...) FROM エンティティ名
+           → 結果の各行に対してコンストラクタを呼び出して DTO を生成する
+           → SQL ではなく JPQL のため DB 方言に依存しない
+         ============================================================ -->
+
+    <!-- Named JPQL Query ①: コンストラクタ式で全件 DTO 取得 -->
+    <named-query name="User.findAllDtoJpql">
+        <query>
+            SELECT NEW com.example.resultmapping.dto.UserDto(
+                u.id, u.name, u.email, u.age, u.department
+            )
+            FROM User u
+            ORDER BY u.id
+        </query>
+    </named-query>
+
+    <!-- Named JPQL Query ②: コンストラクタ式 + 部署フィルタ -->
+    <named-query name="User.findByDepartmentDtoJpql">
+        <query>
+            SELECT NEW com.example.resultmapping.dto.UserDto(
+                u.id, u.name, u.email, u.age, u.department
+            )
+            FROM User u
+            WHERE u.department = :department
+            ORDER BY u.name
+        </query>
+    </named-query>
+
+</entity-mappings>
