@@ -1,19 +1,22 @@
 package com.example.hibernate.dao;
 
-import com.example.hibernate.dto.UserDto;
-import com.example.hibernate.entity.User;
+import java.util.List;
+
 import org.hibernate.Query;
 import org.hibernate.SQLQuery;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.transform.AliasToBeanResultTransformer;
+import org.hibernate.type.IntegerType;
 import org.hibernate.type.LongType;
 import org.hibernate.type.StringType;
-import org.hibernate.type.IntegerType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import com.example.hibernate.dto.UserDto;
+import com.example.hibernate.entity.User;
+import com.example.hibernate.transformer.AliasToKnownFieldsBeanResultTransformer;
+import com.example.hibernate.transformer.SafeAliasToBeanResultTransformer;
 
 /**
  * ============================================================
@@ -148,7 +151,7 @@ public class UserDaoImpl implements UserDao {
                 "SELECT "
                 + "  u.id         AS id, "       // エイリアス "id"  → UserDto.setId()
                 + "  u.name       AS name, "     // エイリアス "name" → UserDto.setName()
-                + "  u.email      AS email, "    // エイリアス "email" → UserDto.setEmail()
+
                 + "  u.age        AS age, "      // エイリアス "age"  → UserDto.setAge()
                 + "  u.department AS department " // エイリアス "department" → UserDto.setDepartment()
                 + "FROM User u "
@@ -344,6 +347,118 @@ public class UserDaoImpl implements UserDao {
 
         // ResultTransformer をセット
         query.setResultTransformer(new AliasToBeanResultTransformer(UserDto.class));
+
+        return query.list();
+    }
+
+    // =========================================================
+    // ★★★ SQLカラム数 ＞ Entityフィールド数 の検証 ★★★
+    // =========================================================
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証①】標準の AliasToBeanResultTransformer で余分カラムを混ぜる
+     * ─────────────────────────────────────────────────────────
+     * SQL に UserDto にないカラム（salary, createdAt）を追加する。
+     * → PropertyNotFoundException がスローされることを確認する。
+     *
+     * 期待結果:
+     *   org.hibernate.PropertyNotFoundException:
+     *     Could not find setter for salary on class UserDto
+     * ─────────────────────────────────────────────────────────
+     */
+    @SuppressWarnings("unchecked")
+    public List<UserDto> findAllWithExtraColumns_StandardTransformer() {
+
+        // SQL に UserDto が持たない "salary" と "created_at" を追加
+        Query query = getSession().createQuery(
+                "SELECT "
+                + "  u.id         AS id, "
+                + "  u.name       AS name, "
+                + "  u.email      AS email, "
+                + "  u.age        AS age, "
+                + "  u.department AS department, "
+                + "  0            AS salary, "     // ← UserDto にフィールドなし
+                + "  u.id         AS createdAt "   // ← UserDto にフィールドなし
+                + "FROM User u "
+                + "ORDER BY u.id"
+        );
+
+        // ★ 標準版: salary / createdAt のセッターが見つからず PropertyNotFoundException
+        query.setResultTransformer(new AliasToBeanResultTransformer(UserDto.class));
+
+        return query.list();  // ← ここで例外発生
+    }
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証②】SafeAliasToBeanResultTransformer で余分カラムをスキップする
+     * ─────────────────────────────────────────────────────────
+     * 同じ SQL でも SafeAliasToBeanResultTransformer を使うと
+     * 余分カラムが静かにスキップされ、例外なくマッピングされる。
+     *
+     * 期待結果:
+     *   salary, createdAt はスキップのログが出力され
+     *   UserDto の id/name/email/age/department だけがセットされる。
+     * ─────────────────────────────────────────────────────────
+     */
+    @SuppressWarnings("unchecked")
+    public List<UserDto> findAllWithExtraColumns_SafeTransformer() {
+
+        Query query = getSession().createQuery(
+                "SELECT "
+                + "  u.id         AS id, "
+                + "  u.name       AS name, "
+                + "  u.email      AS email, "
+                + "  u.age        AS age, "
+                + "  u.department AS department, "
+                + "  0            AS salary, "     // ← UserDto にフィールドなし → スキップ
+                + "  u.id         AS createdAt "   // ← UserDto にフィールドなし → スキップ
+                + "FROM User u "
+                + "ORDER BY u.id"
+        );
+
+        // ★ Safe版: セッターがないカラムはスキップ、例外なし
+        query.setResultTransformer(new SafeAliasToBeanResultTransformer(UserDto.class));
+
+        return query.list();  // ← 正常に List<UserDto> が返る
+    }
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証③】AliasToKnownFieldsBeanResultTransformer
+     *          DTOに存在するフィールドのみをマッピングする
+     * ─────────────────────────────────────────────────────────
+     * AliasToBeanResultTransformer を継承した実装。
+     * コンストラクタで DTOのフィールド名を Set に登録し、
+     * transformTuple() でフィルタしてから super に委譲する。
+     *
+     * Safe版との違い:
+     *   Safe版   → ResultTransformer をゼロから実装
+     *   本クラス → 親クラスのマッピングロジックを再利用（継承）
+     * ─────────────────────────────────────────────────────────
+     */
+    @SuppressWarnings("unchecked")
+    public List<UserDto> findAllWithExtraColumns_KnownFieldsTransformer() {
+
+        Query query = getSession().createQuery(
+                "SELECT "
+                + "  u.id         AS id, "
+                + "  u.name       AS name, "
+                + "  u.email      AS email, "
+                + "  u.age        AS age, "
+                + "  u.department AS department, "
+                + "  0            AS salary, "     // ← DTOにフィールドなし → スキップ
+                + "  u.id         AS createdAt "   // ← DTOにフィールドなし → スキップ
+                + "FROM User u "
+                + "ORDER BY u.id"
+        );
+
+        // ★ AliasToKnownFieldsBeanResultTransformer を使用
+        //    コンストラクタで UserDto のフィールド名 Set を構築
+        //    → salary / createdAt はフィルタされて super には渡らない
+        query.setResultTransformer(
+                new AliasToKnownFieldsBeanResultTransformer(UserDto.class));
 
         return query.list();
     }

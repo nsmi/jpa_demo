@@ -120,6 +120,48 @@ public class Main {
             System.out.println("    " + dto);
         }
 
+        // =========================================================
+        // ★★★ SQLカラム数 ＞ DTOフィールド数 の検証 ★★★
+        // =========================================================
+
+        // ── 検証① 標準版（例外が発生することを確認）────────────────────────
+        System.out.println("\n[8] 【検証①】余分カラムあり + 標準 AliasToBeanResultTransformer");
+        System.out.println("    SQL: id, name, email, age, department, salary, createdAt（7カラム）");
+        System.out.println("    DTO: id, name, email, age, department（5フィールド）");
+        System.out.println("    期待: PropertyNotFoundException が発生する");
+        System.out.println("─────────────────────────────────────────");
+        try {
+            userService.findAllWithExtraColumns_StandardTransformer();
+            System.out.println("    ※ 例外が発生しませんでした（予期外）");
+        } catch (Exception e) {
+            // 根本原因を取り出して表示
+            Throwable cause = e;
+            while (cause.getCause() != null) cause = cause.getCause();
+            System.out.println("    [例外発生] " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
+        }
+
+        // ── 検証② Safe版（スキップして正常終了することを確認）────────────────
+        System.out.println("\n[9] 【検証②】余分カラムあり + SafeAliasToBeanResultTransformer");
+        System.out.println("    同じSQL、余分カラム（salary, createdAt）はスキップされる");
+        System.out.println("    期待: 例外なし、id/name/email/age/department だけセットされる");
+        System.out.println("─────────────────────────────────────────");
+        List<UserDto> safeDtos = userService.findAllWithExtraColumns_SafeTransformer();
+        System.out.println("    取得件数: " + safeDtos.size() + "件（正常）");
+        for (UserDto dto : safeDtos) {
+            System.out.println("    " + dto);
+        }
+
+        // ── 検証③ KnownFields版（継承による実装）────────────────────────────
+        System.out.println("\n[10] 【検証③】余分カラムあり + AliasToKnownFieldsBeanResultTransformer");
+        System.out.println("     AliasToBeanResultTransformer を継承してフィルタ後に super に委譲");
+        System.out.println("     期待: salary/createdAt はスキップ、DTOフィールドのみセット");
+        System.out.println("─────────────────────────────────────────");
+        List<UserDto> knownDtos = userService.findAllWithExtraColumns_KnownFieldsTransformer();
+        System.out.println("    取得件数: " + knownDtos.size() + "件（正常）");
+        for (UserDto dto : knownDtos) {
+            System.out.println("    " + dto);
+        }
+
         System.out.println("\n============================================================");
         System.out.println(" チュートリアル終了");
         System.out.println("============================================================");

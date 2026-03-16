@@ -98,4 +98,34 @@ public interface UserDao {
      * @return 該当部署のUserDtoリスト
      */
     List<UserDto> findByDepartmentAsDtoByNamedQuery(String department);
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証①】SQLカラム数 ＞ DTOフィールド数 → 標準版（例外発生）
+     * ─────────────────────────────────────────────────────────
+     * 余分カラム（salary, createdAt）を含むSQLを
+     * 標準の AliasToBeanResultTransformer で実行する。
+     * → PropertyNotFoundException が発生することを確認する。
+     */
+    List<UserDto> findAllWithExtraColumns_StandardTransformer();
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証②】SQLカラム数 ＞ DTOフィールド数 → Safe版（スキップ）
+     * ─────────────────────────────────────────────────────────
+     * 同じSQLを SafeAliasToBeanResultTransformer で実行する。
+     * → 余分カラムはスキップされ、正常に List<UserDto> が返る。
+     */
+    List<UserDto> findAllWithExtraColumns_SafeTransformer();
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証③】SQLカラム数 ＞ DTOフィールド数 → KnownFields版（継承）
+     * ─────────────────────────────────────────────────────────
+     * AliasToBeanResultTransformer を継承した
+     * AliasToKnownFieldsBeanResultTransformer を使用する。
+     * transformTuple() でDTOフィールドに存在するエイリアスだけ
+     * フィルタしてから super に委譲する。
+     */
+    List<UserDto> findAllWithExtraColumns_KnownFieldsTransformer();
 }

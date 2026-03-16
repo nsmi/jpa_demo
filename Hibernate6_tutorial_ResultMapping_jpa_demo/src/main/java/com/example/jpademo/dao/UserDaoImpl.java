@@ -1,14 +1,16 @@
 package com.example.jpademo.dao;
 
+import java.util.List;
+
+import org.springframework.stereotype.Repository;
+
 import com.example.jpademo.dto.UserDto;
 import com.example.jpademo.entity.User;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
-import org.springframework.stereotype.Repository;
-
-import java.util.List;
 
 /**
  * ============================================================
@@ -373,6 +375,155 @@ public class UserDaoImpl implements UserDao {
 
         Query query = em.createNamedQuery("UserDao.findAllEntityNative");
 
+        return query.getResultList();
+    }
+
+    // =========================================================
+    // ★★★ SQLカラム数 ＞ DTOフィールド数 の検証 ★★★
+    // =========================================================
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証①】createNativeQuery(sql, "UserDtoMapping")
+     *          余分カラムは <constructor-result> が自動的に無視する
+     * ─────────────────────────────────────────────────────────
+     * SQL に UserDto にない salary, created_at を追加しても
+     * <constructor-result> は id/name/email/age/department の5カラムしか
+     * 定義していないため、余分カラムは JPA レベルで完全に無視される。
+     *
+     * Hibernate 4 との比較:
+     *   4: カスタム Transformer（SafeAlias / KnownFields）が必要だった
+     *   6(JPA): <sql-result-set-mapping> がフィルタとして機能するため不要
+     * ─────────────────────────────────────────────────────────
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<UserDto> findAllWithExtraColumns_NativeSqlMapping() {
+
+        // SQL に余分カラム（salary, created_at）を含む
+        Query query = em.createNativeQuery(
+                "SELECT id, name, email, age, department, "
+                + "  0  AS salary, "       // ← UserDto にフィールドなし
+                + "  id AS created_at "    // ← UserDto にフィールドなし
+                + "FROM users ORDER BY id",
+                "UserDtoMapping"           // ← 5カラムしか定義されていないマッピング
+        );
+
+        // <constructor-result> の定義通り5カラムのみコンストラクタに渡される
+        // salary / created_at は JPA が自動的に無視する → 例外なし
+        return query.getResultList();
+    }
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証②-A】createNativeQuery(sql, User.class) + 余分カラムあり
+     *            → 余分カラムは無視されてエラーにならない
+     * ─────────────────────────────────────────────────────────
+     * createNativeQuery(sql, User.class) の動作:
+     *   Hibernate はエンティティの orm.xml マッピングを参照して
+     *   結果セットから id/name/email/age/department を拾い上げる。
+     *   salary のようにエンティティにないカラムは検索対象外なので
+     *   余分カラムは静かに無視される → 例外なし。
+     *
+     * ※ 以前のコメントで「エラーになる」と記載していたが誤りであった。
+     *    正しくは「余分カラムは無視される」。
+     *
+     * 期待結果: 例外なし、User エンティティのリストが正常に返る
+     * ─────────────────────────────────────────────────────────
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<User> findAllWithExtraColumns_EntityClass() {
+
+        // salary を含む SQL でも User.class を指定すれば余分カラムは無視される
+        Query query = em.createNativeQuery(
+                "SELECT id, name, email, age, department, "
+                + "  0  AS salary "        // ← エンティティにないカラム → 無視される
+                + "FROM users ORDER BY id",
+                User.class
+        );
+
+        // 余分カラム salary は無視され、正常に List<User> が返る
+        return query.getResultList();
+    }
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証②-B】createNativeQuery(sql, User.class) + 主キー欠落
+     *            → 主キーがないとエラーになる（こちらが本当のエラーケース）
+     * ─────────────────────────────────────────────────────────
+     * エラーになるのは「余分カラムがある」場合ではなく
+     * 「主キー（id）が SELECT に含まれていない」場合。
+     * Hibernate はエンティティの同一性管理のために主キーが必須。
+     * id が結果セットに存在しないと識別子を確定できず例外が発生する。
+     *
+     * 期待結果: org.hibernate.exception.SQLGrammarException
+     *           または HibernateException（主キーが取得できない）
+     * ─────────────────────────────────────────────────────────
+     */
+    @SuppressWarnings("unchecked")
+    public List<User> findAllWithMissingPrimaryKey() {
+
+        // id を SELECT から除外 → 主キーが取得できないためエラーになる
+        Query query = em.createNativeQuery(
+                "SELECT name, email, age, department "  // ← id がない
+                + "FROM users ORDER BY name",
+                User.class
+        );
+
+        // ★ この getResultList() で例外が発生することを確認する
+        return query.getResultList();
+    }
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証③】Named Native Query（result-set-mapping 紐付き）
+     *          余分カラムを含む SQL でもマッピング定義がフィルタとして機能
+     * ─────────────────────────────────────────────────────────
+     * orm.xml の "UserDao.findAllWithExtraColumns" は
+     * SQL に salary / created_at を含むが
+     * result-set-mapping="UserDtoMapping" の <constructor-result> が
+     * 5カラムのみを UserDto コンストラクタに渡す。
+     * Java コード側は名前を指定するだけで余分カラムを意識しなくてよい。
+     * ─────────────────────────────────────────────────────────
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<UserDto> findAllWithExtraColumns_NamedNativeQuery() {
+
+        // orm.xml の <named-native-query name="UserDao.findAllWithExtraColumns">
+        // SQL は salary / created_at を含むが result-set-mapping が自動フィルタ
+        Query query = em.createNamedQuery("UserDao.findAllWithExtraColumns");
+
+        return query.getResultList();
+    }
+
+    /**
+     * ─────────────────────────────────────────────────────────
+     * 【検証④】Named Native Query + AS で全カラム明示 + email 欠落
+     *          → <constructor-result> に <column name="email"> が定義されているため
+     *             ResultSet に email が存在しないとエラーになる
+     * ─────────────────────────────────────────────────────────
+     * 検証③では「余分カラムは無視される（エラーにならない）」を確認した。
+     * この検証④では逆に「欠落カラムはエラーになる」ことを確認する。
+     *
+     * orm.xml の "UserDao.findAllWithMissingEmailColumn" は
+     * id/name/age/department を AS で明示しているが email を意図的に省略。
+     * UserDtoMapping の <column name="email"> が ResultSet の email を
+     * 参照しようとして Column not found 例外が発生する。
+     *
+     * 期待結果: 例外発生（Column 'email' not found または類似メッセージ）
+     * ─────────────────────────────────────────────────────────
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<User> findAllWithMissingEmailColumn_NamedNativeQuery() {
+
+        // orm.xml の <named-native-query name="UserDao.findAllWithMissingEmailColumn">
+        // SQL は email カラムを持たないが UserDtoMapping は email を要求する
+        Query query = em.createNamedQuery("User.findAllWithMissingEmailColumn");
+
+        // ★ この getResultList() で例外が発生することを確認する
         return query.getResultList();
     }
 }

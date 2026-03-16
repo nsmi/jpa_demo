@@ -101,4 +101,22 @@ public class UserServiceImpl implements UserService {
     public List<UserDto> findByDepartmentAsDtoByNamedQuery(String department) {
         return userDao.findByDepartmentAsDtoByNamedQuery(department);
     }
+
+    /** 【検証①】余分カラムあり → 標準版 */
+    @Override
+    public List<UserDto> findAllWithExtraColumns_StandardTransformer() {
+        return userDao.findAllWithExtraColumns_StandardTransformer();
+    }
+
+    /** 【検証②】余分カラムあり → Safe版 */
+    @Override
+    public List<UserDto> findAllWithExtraColumns_SafeTransformer() {
+        return userDao.findAllWithExtraColumns_SafeTransformer();
+    }
+
+    /** 【検証③】余分カラムあり → KnownFields版（継承） */
+    @Override
+    public List<UserDto> findAllWithExtraColumns_KnownFieldsTransformer() {
+        return userDao.findAllWithExtraColumns_KnownFieldsTransformer();
+    }
 }

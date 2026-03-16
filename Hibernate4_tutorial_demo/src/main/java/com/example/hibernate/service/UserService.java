@@ -41,4 +41,13 @@ public interface UserService {
 
     /** Named Query（部署フィルタ）でDTOを取得 */
     List<UserDto> findByDepartmentAsDtoByNamedQuery(String department);
+
+    /** 【検証①】余分カラムあり → 標準版 → PropertyNotFoundException */
+    List<UserDto> findAllWithExtraColumns_StandardTransformer();
+
+    /** 【検証②】余分カラムあり → Safe版 → 正常にスキップ */
+    List<UserDto> findAllWithExtraColumns_SafeTransformer();
+
+    /** 【検証③】余分カラムあり → KnownFields版（継承）→ DTOフィールドのみマッピング */
+    List<UserDto> findAllWithExtraColumns_KnownFieldsTransformer();
 }

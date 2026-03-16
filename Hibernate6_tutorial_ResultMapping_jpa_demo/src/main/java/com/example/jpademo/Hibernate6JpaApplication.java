@@ -100,6 +100,71 @@ public class Hibernate6JpaApplication {
             System.out.println("─────────────────────────────────────────");
             svc.findAllEntityByNamedNativeQuery().forEach(u -> System.out.println("    " + u));
 
+            // =========================================================
+            // ★★★ SQLカラム数 ＞ DTOフィールド数 の検証 ★★★
+            // =========================================================
+
+            // ── 検証① createNativeQuery(sql, "UserDtoMapping") ──────────────────
+            System.out.println("\n[15] 【検証①】余分カラムあり + createNativeQuery(sql, \"UserDtoMapping\")");
+            System.out.println("     SQL: id, name, email, age, department, salary, created_at（7カラム）");
+            System.out.println("     <constructor-result>: id, name, email, age, department（5カラムのみ定義）");
+            System.out.println("     期待: salary / created_at は JPA が自動的に無視 → 例外なし");
+            System.out.println("─────────────────────────────────────────");
+            List<UserDto> extraMappingDtos = svc.findAllWithExtraColumns_NativeSqlMapping();
+            System.out.println("     取得件数: " + extraMappingDtos.size() + "件（正常）");
+            extraMappingDtos.forEach(d -> System.out.println("     " + d));
+
+            // ── 検証②-A createNativeQuery(sql, User.class) + 余分カラム ──────────
+            System.out.println("\n[16] 【検証②-A】余分カラムあり + createNativeQuery(sql, User.class)");
+            System.out.println("     SQL: id, name, email, age, department, salary（6カラム）");
+            System.out.println("     期待: salary は無視される → 例外なし（余分カラムはエラーにならない）");
+            System.out.println("─────────────────────────────────────────");
+            List<User> extraEntityUsers = svc.findAllWithExtraColumns_EntityClass();
+            System.out.println("     取得件数: " + extraEntityUsers.size() + "件（正常）");
+            extraEntityUsers.forEach(u -> System.out.println("     " + u));
+
+            // ── 検証②-B createNativeQuery(sql, User.class) + 主キー欠落 ──────────
+            System.out.println("\n[17] 【検証②-B】主キー欠落 + createNativeQuery(sql, User.class)");
+            System.out.println("     SQL: name, email, age, department（id なし）");
+            System.out.println("     期待: 主キーが取得できないためエラー発生（こちらが本当のエラーケース）");
+            System.out.println("─────────────────────────────────────────");
+            try {
+                svc.findAllWithMissingPrimaryKey();
+                System.out.println("     ※ 例外が発生しませんでした（予期外）");
+            } catch (Exception e) {
+                Throwable cause = e;
+                while (cause.getCause() != null) cause = cause.getCause();
+                System.out.println("     [例外発生] " + cause.getClass().getSimpleName()
+                        + ": " + cause.getMessage());
+            }
+
+            // ── 検証③ Named Native Query（余分カラムあり）────────────────────────
+            System.out.println("\n[17] 【検証③】余分カラムあり + Named Native Query");
+            System.out.println("     定義: orm.xml の <named-native-query name=\"UserDao.findAllWithExtraColumns\">");
+            System.out.println("           result-set-mapping=\"UserDtoMapping\" が自動フィルタとして機能");
+            System.out.println("     期待: 例外なし、5カラムのみ UserDto にマッピング");
+            System.out.println("─────────────────────────────────────────");
+            List<UserDto> extraNamedDtos = svc.findAllWithExtraColumns_NamedNativeQuery();
+            System.out.println("     取得件数: " + extraNamedDtos.size() + "件（正常）");
+            extraNamedDtos.forEach(d -> System.out.println("     " + d));
+
+            // ── 検証④ Named Native Query（email カラム欠落）────────────────────────────
+            System.out.println("\n[18] 【検証④】AS で全カラム明示 + email を意図的に欠落 + Named Native Query");
+            System.out.println("     定義: orm.xml の <named-native-query name=\"UserDao.findAllWithMissingEmailColumn\">");
+            System.out.println("     SQL: id AS id, name AS name, age AS age, department AS department（email なし）");
+            System.out.println("     <constructor-result>: email も定義済みだが ResultSet に存在しない");
+            System.out.println("     期待: 欠落カラムは無視されず例外発生（余分カラムは無視されるが欠落カラムはエラー）");
+            System.out.println("─────────────────────────────────────────");
+            try {
+                svc.findAllWithMissingEmailColumn_NamedNativeQuery();
+                System.out.println("     ※ 例外が発生しませんでした（予期外）");
+            } catch (Exception e) {
+                Throwable cause = e;
+                while (cause.getCause() != null) cause = cause.getCause();
+                System.out.println("     [例外発生] " + cause.getClass().getSimpleName()
+                        + ": " + cause.getMessage());
+            }
+
             System.out.println("\n============================================================");
             System.out.println(" チュートリアル終了");
             System.out.println("============================================================");

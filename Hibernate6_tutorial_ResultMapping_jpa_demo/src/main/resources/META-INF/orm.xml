@@ -121,6 +121,52 @@
         ============================================================
     -->
 
+    <!--
+        ============================================================
+        Named Native Query（余分カラムあり）- 検証用
+        ============================================================
+        SQL に UserDto が持たない salary, created_at を含む。
+        result-set-mapping="UserDtoMapping" が5カラムしか定義していないため
+        余分カラムは JPA によって自動的に無視される。
+        → Hibernate 4 のようなカスタム Transformer は不要。
+        ============================================================
+    -->
+    <named-native-query name="UserDao.findAllWithExtraColumns"
+                        result-set-mapping="UserDtoMapping">
+    
+        <query>
+            SELECT id, name, email, age, department,
+                   0    AS salary,       -- DTOにフィールドなし → 無視される
+                   id   AS created_at    -- DTOにフィールドなし → 無視される
+            FROM users ORDER BY id
+        </query>
+    </named-native-query>
+
+    <!--
+        ============================================================
+        Named Native Query（email カラム欠落）- 検証用
+        ============================================================
+        すべてのカラムを AS で明示的に紐づけているが
+        UserDtoMapping が要求する email を意図的に省略している。
+        <constructor-result> に <column name="email"> が定義されているため
+        ResultSet に email が存在しないと JPA はカラムを解決できずエラーになる。
+        → 欠落カラムはエラー、余分カラムは無視 という非対称な動作を確認するケース。
+        ============================================================
+    -->
+    <!--named-native-query name="UserDao.findAllWithMissingEmailColumn"
+                        result-set-mapping="UserDtoMapping"-->
+    <named-native-query name="User.findAllWithMissingEmailColumn"
+                    result-class="com.example.jpademo.entity.User">
+        <query>
+            SELECT id   AS id,
+                   name AS name,
+
+                   age        AS age,
+                   department AS department
+            FROM users ORDER BY id
+        </query>
+    </named-native-query>
+
     <named-query name="UserDao.findAll">
         <query>SELECT NEW com.example.jpademo.dto.UserDto(u.id, u.name, u.email, u.age, u.department) FROM User u ORDER BY u.id</query>
     </named-query>

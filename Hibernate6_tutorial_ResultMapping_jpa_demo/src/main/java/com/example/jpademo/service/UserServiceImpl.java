@@ -1,13 +1,14 @@
 package com.example.jpademo.service;
 
-import com.example.jpademo.dao.UserDao;
-import com.example.jpademo.dto.UserDto;
-import com.example.jpademo.entity.User;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import com.example.jpademo.dao.UserDao;
+import com.example.jpademo.dto.UserDto;
+import com.example.jpademo.entity.User;
 
 @Service
 @Transactional
@@ -39,4 +40,9 @@ public class UserServiceImpl implements UserService {
     @Override public List<UserDto> findByDepartmentAsDtoByNamedNativeQuery(String d)             { return userDao.findByDepartmentAsDtoByNamedNativeQuery(d); }
     @Override public List<UserDto> findSummaryAsDtoByNamedNativeQuery()                           { return userDao.findSummaryAsDtoByNamedNativeQuery(); }
     @Override public List<User>    findAllEntityByNamedNativeQuery()                              { return userDao.findAllEntityByNamedNativeQuery(); }
+    @Override public List<UserDto> findAllWithExtraColumns_NativeSqlMapping()                     { return userDao.findAllWithExtraColumns_NativeSqlMapping(); }
+    @Override public List<User>    findAllWithExtraColumns_EntityClass()                          { return userDao.findAllWithExtraColumns_EntityClass(); }
+    @Override public List<User>    findAllWithMissingPrimaryKey()                                 { return userDao.findAllWithMissingPrimaryKey(); }
+    @Override public List<UserDto> findAllWithExtraColumns_NamedNativeQuery()                     { return userDao.findAllWithExtraColumns_NamedNativeQuery(); }
+    @Override public List<User> findAllWithMissingEmailColumn_NamedNativeQuery()               { return userDao.findAllWithMissingEmailColumn_NamedNativeQuery(); }
 }
